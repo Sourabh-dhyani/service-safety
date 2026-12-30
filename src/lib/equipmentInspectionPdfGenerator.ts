@@ -27,6 +27,21 @@ export interface EquipmentInspectionPdfData {
   maintenanceTicketNumber?: string
 }
 
+function formatInspectionDateTime(value?: string): string {
+  const date = value ? new Date(value) : new Date()
+  // Keep unparseable or date-only values as is, to avoid a fake time
+  if (value && (Number.isNaN(date.getTime()) || !/\d:\d{2}/.test(value))) return value
+
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  })
+}
+
 /**
  * Generates an official full-page A4 Daily Vehicle & Equipment Inspection Report (DVIR).
  * Fully compliant with Cal/OSHA Title 8 § 1597 & US DOT 49 CFR § 396.11.
@@ -44,11 +59,12 @@ export function generateEquipmentInspectionPdf(data: EquipmentInspectionPdfData)
   const marginX = 24
   const contentWidth = pageWidth - marginX * 2 // 547.28 pt
 
-  const dateStr = data.dateStr || new Date().toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  })
+  // const dateStr = data.dateStr || new Date().toLocaleDateString("en-US", {
+  //   month: "short",
+  //   day: "numeric",
+  //   year: "numeric",
+  // })
+    const dateStr = formatInspectionDateTime(data.dateStr)
   const docId = data.id
     ? `#DVIR-${data.id.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase()}`
     : `#DVIR-${Math.floor(100000 + Math.random() * 900000)}`
@@ -111,7 +127,7 @@ export function generateEquipmentInspectionPdf(data: EquipmentInspectionPdfData)
   doc.setFont("helvetica", "normal")
   doc.setFontSize(6.5)
   doc.text(`DOC ID: ${docId}`, pageWidth - marginX, currentY + 28, { align: "right" })
-  doc.text(`DATE: ${dateStr}`, pageWidth - marginX, currentY + 36, { align: "right" })
+  doc.text(`DATE & TIME: ${dateStr}`, pageWidth - marginX, currentY + 36, { align: "right" })
 
   currentY += 46
 
@@ -468,7 +484,7 @@ export function buildDvirPdfFromSubmission(
 
   return generateEquipmentInspectionPdf({
     id: submission.id,
-    dateStr: submission.timestamp,
+    dateStr: d.inspectedAt || submission.timestamp,
     unitNumber: String(d.unitNumber || "Unit"),
     makeModel: String(d.makeModel || submission.title || "Heavy Equipment"),
     vinSerial: String(d.vinSerial || "N/A"),

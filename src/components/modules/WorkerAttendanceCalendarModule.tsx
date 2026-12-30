@@ -21,15 +21,27 @@ import {
   X,
 } from "lucide-react"
 
+function toLocalDateIso(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
 export function WorkerAttendanceCalendarModule() {
   const { crew, jobsites, activeJob, foremanName, companyName, role, closeModule, showToast, language } = useApp()
   const isEs = language === "es"
+  const today = new Date()
+  const todayIso = toLocalDateIso(today)
+  const earliestAttendanceDate = new Date(today)
+  earliestAttendanceDate.setDate(earliestAttendanceDate.getDate() - 7)
+  const minAttendanceDate = toLocalDateIso(earliestAttendanceDate)
 
   const [viewMode, setViewMode] = React.useState<"daily_punch" | "monthly_calendar" | "worker_history">("daily_punch")
   const [selectedDate, setSelectedDate] = React.useState<string>(() => {
-    const today = new Date()
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+    return toLocalDateIso(new Date())
   })
+  const [dateError, setDateError] = React.useState("")
   const [currentMonth, setCurrentMonth] = React.useState<string>(() => {
     const today = new Date()
     return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`
@@ -47,6 +59,34 @@ export function WorkerAttendanceCalendarModule() {
   const [dailyEdits, setDailyEdits] = React.useState<
     Record<string, { status: AttendanceStatus; checkInTime: string; notes: string }>
   >({})
+
+  const validateAttendanceDate = (date: string): string => {
+    if (!date) {
+      return isEs ? "Seleccione una fecha de asistencia." : "Please select an attendance date."
+    }
+    if (date < minAttendanceDate) {
+      return isEs
+        ? "La asistencia solo se puede registrar para hoy o los 7 días anteriores."
+        : "Attendance can only be recorded for today or the previous 7 days."
+    }
+    if (date > todayIso) {
+      return isEs
+        ? "No se puede registrar asistencia para una fecha futura."
+        : "Attendance cannot be recorded for a future date."
+    }
+    return ""
+  }
+
+  const handleAttendanceDateChange = (date: string) => {
+    const error = validateAttendanceDate(date)
+    setDateError(error)
+    if (error) {
+      showToast(isEs ? "Fecha de asistencia no válida" : "Invalid Attendance Date", error, "warning")
+      return
+    }
+    setSelectedDate(date)
+    setCurrentMonth(date.slice(0, 7))
+  }
 
   // Load records for the selected month or date
   const loadAttendance = React.useCallback(async () => {
@@ -117,6 +157,17 @@ export function WorkerAttendanceCalendarModule() {
   }
 
   const handleSaveDailyAttendance = async () => {
+    const attendanceDateError = validateAttendanceDate(selectedDate)
+    setDateError(attendanceDateError)
+    if (attendanceDateError) {
+      showToast(
+        isEs ? "Fecha de asistencia no válida" : "Invalid Attendance Date",
+        attendanceDateError,
+        "warning"
+      )
+      return
+    }
+
     setIsSaving(true)
     try {
       const currentJob = jobsites.find((j) => j.id === selectedJobSiteId) || activeJob
@@ -270,10 +321,19 @@ export function WorkerAttendanceCalendarModule() {
               </label>
               <Input
                 type="date"
+                min={minAttendanceDate}
+                max={todayIso}
                 value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="h-9 text-xs font-semibold rounded-xl bg-background border-border/80"
+                onChange={(e) => handleAttendanceDateChange(e.target.value)}
+                aria-invalid={Boolean(dateError)}
+                aria-describedby={dateError ? "attendance-date-error" : undefined}
+                className={`h-9 text-xs font-semibold rounded-xl bg-background border-border/80 ${dateError ? "border-destructive focus-visible:ring-destructive" : ""}`}
               />
+              {dateError && (
+                <p id="attendance-date-error" role="alert" className="text-[11px] font-medium text-destructive">
+                  {dateError}
+                </p>
+              )}
             </div>
           ) : (
             <div className="space-y-1">
@@ -539,11 +599,8 @@ export function WorkerAttendanceCalendarModule() {
               {/* Day cells */}
               {calendarDays.days.map(({ day, dateStr, records: dayRecs }) => {
                 const isSelected = dateStr === selectedDate
-                const isToday =
-                  dateStr ===
-                  `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(
-                    new Date().getDate()
-                  ).padStart(2, "0")}`
+                const isToday = dateStr === todayIso
+                const isAttendanceDateAllowed = !validateAttendanceDate(dateStr)
 
                 const present = dayRecs.filter((r) => r.status === "present" || r.status === "half_day").length
                 const absent = dayRecs.filter((r) => r.status === "absent").length
@@ -553,15 +610,28 @@ export function WorkerAttendanceCalendarModule() {
                   <div
                     key={dateStr}
                     onClick={() => {
-                      setSelectedDate(dateStr)
+                      if (!isAttendanceDateAllowed) {
+                        const error = validateAttendanceDate(dateStr)
+                        setDateError(error)
+                        showToast(
+                          isEs ? "Fecha de asistencia no válida" : "Invalid Attendance Date",
+                          error,
+                          "warning"
+                        )
+                        return
+                      }
+                      handleAttendanceDateChange(dateStr)
                       setViewMode("daily_punch")
                     }}
-                    className={`h-16 sm:h-20 rounded-xl p-1 sm:p-1.5 border transition-all cursor-pointer flex flex-col justify-between ${
+                    aria-disabled={!isAttendanceDateAllowed}
+                    className={`h-16 sm:h-20 rounded-xl p-1 sm:p-1.5 border transition-all flex flex-col justify-between ${
                       isSelected
                         ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary"
+                        : !isAttendanceDateAllowed
+                        ? "border-border/40 bg-muted/10 opacity-50 cursor-not-allowed"
                         : isToday
                         ? "border-sky-500/60 bg-sky-500/5"
-                        : "border-border/60 bg-muted/20 hover:bg-muted/40"
+                        : "border-border/60 bg-muted/20 hover:bg-muted/40 cursor-pointer"
                     }`}
                   >
                     <div className="flex items-center justify-between">

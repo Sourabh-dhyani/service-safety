@@ -79,6 +79,7 @@ export function EquipmentInspectionModule() {
   const [lockoutReport, setLockoutReport] = React.useState<{
     isLockedOut: boolean
     ticketNumber?: string
+    inspectedAt: string
     unitNumber: string
     makeModel: string
   } | null>(null)
@@ -217,6 +218,7 @@ export function EquipmentInspectionModule() {
     }
 
     setIsSubmitting(true)
+    const inspectedAt = new Date().toISOString()
     const defects = items.filter((i) => i.status === "fail")
     const isLockedOut = defects.length > 0
     let ticketNum = ""
@@ -255,6 +257,7 @@ export function EquipmentInspectionModule() {
         moduleType: "equipment_inspection",
         title: `Pre-Trip Inspection: Unit #${selectedEquipment.unitNumber} (${fullMakeModel})`,
         data: {
+          inspectedAt,
           unitNumber: selectedEquipment.unitNumber,
           vinSerial: selectedEquipment.vinOrSerial,
           makeModel: fullMakeModel,
@@ -272,7 +275,8 @@ export function EquipmentInspectionModule() {
 
       // 3. Generate and trigger download of the official DVIR Compliance PDF
       try {
-        await downloadEquipmentInspectionPdf({
+              await downloadEquipmentInspectionPdf({
+          dateStr: inspectedAt,
           unitNumber: selectedEquipment.unitNumber,
           makeModel: fullMakeModel,
           vinSerial: selectedEquipment.vinOrSerial,
@@ -293,7 +297,8 @@ export function EquipmentInspectionModule() {
       // 4. Show Lockout Modal or Success Notification
       if (isLockedOut) {
         setLockoutReport({
-          isLockedOut: true,
+            isLockedOut: true,
+          inspectedAt,
           ticketNumber: ticketNum,
           unitNumber: selectedEquipment.unitNumber,
           makeModel: fullMakeModel,
@@ -712,7 +717,8 @@ export function EquipmentInspectionModule() {
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  downloadEquipmentInspectionPdf({
+                                    downloadEquipmentInspectionPdf({
+                    dateStr: lockoutReport.inspectedAt,
                     unitNumber: selectedEquipment.unitNumber,
                     makeModel: `${selectedEquipment.make} ${selectedEquipment.model}`,
                     vinSerial: selectedEquipment.vinOrSerial,

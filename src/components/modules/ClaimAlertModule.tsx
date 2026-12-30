@@ -297,7 +297,8 @@ export function ClaimAlertModule() {
     return null
   }, [incidentTime])
   const showIncidentTimeError =
-    Boolean(incidentTimeValidation) && (incidentTimeTouched || incidentTime.trim().length > 0)
+    Boolean(incidentTimeValidation) &&
+    (submitAttempted || incidentTimeTouched || incidentTime.trim().length > 0)
 
   const mandatoryValidationErrors = React.useMemo(() => {
     const errors: Record<string, string> = {}
@@ -709,12 +710,13 @@ export function ClaimAlertModule() {
             <div>
               <label className="text-xs font-semibold text-muted-foreground block mb-1.5 flex items-center gap-1">
                 <Calendar className="size-3 text-muted-foreground" />
-                <span>{language === "es" ? "Fecha:" : "Date:"}</span>
+                <span>{language === "es" ? "Fecha *:" : "Date *:"}</span>
               </label>
               <Input
                 type="date"
                 value={incidentDate}
                 aria-invalid={Boolean(getVisibleFieldError("incidentDate"))}
+                aria-describedby={getVisibleFieldError("incidentDate") ? "incident-date-error" : undefined}
                 onChange={(e) => {
                   setIncidentDate(e.target.value)
                   markFieldTouched("incidentDate")
@@ -722,16 +724,22 @@ export function ClaimAlertModule() {
                 onBlur={() => markFieldTouched("incidentDate")}
                 className={`text-xs h-10 rounded-xl border-border/80 ${getVisibleFieldError("incidentDate") ? "border-destructive focus-visible:ring-destructive/30" : ""}`}
               />
+              {getVisibleFieldError("incidentDate") && (
+                <p id="incident-date-error" role="alert" className="text-[11px] font-medium text-destructive px-0.5">
+                  {getVisibleFieldError("incidentDate")}
+                </p>
+              )}
             </div>
             <div>
               <label className="text-xs font-semibold text-muted-foreground block mb-1.5 flex items-center gap-1">
                 <Clock className="size-3 text-muted-foreground" />
-                <span>{language === "es" ? "Hora:" : "Time:"}</span>
+                <span>{language === "es" ? "Hora *:" : "Time *:"}</span>
               </label>
               <Input
                 type="time"
                 value={incidentTime}
                 aria-invalid={showIncidentTimeError}
+                aria-describedby={showIncidentTimeError ? "incident-time-error" : undefined}
                 onChange={(e) => {
                   setIncidentTime(e.target.value)
                   if (!incidentTimeTouched) setIncidentTimeTouched(true)
@@ -739,13 +747,13 @@ export function ClaimAlertModule() {
                 onBlur={() => setIncidentTimeTouched(true)}
                 className={`text-xs h-10 rounded-xl border-border/80 ${showIncidentTimeError ? "border-destructive focus-visible:ring-destructive/30" : ""}`}
               />
+              {showIncidentTimeError && (
+                <p id="incident-time-error" role="alert" className="text-[11px] font-medium text-destructive px-0.5">
+                  {incidentTimeValidation}
+                </p>
+              )}
             </div>
           </div>
-          {(getVisibleFieldError("incidentDate") || showIncidentTimeError) && (
-            <p role="alert" className="text-[11px] font-medium text-destructive px-0.5">
-              {getVisibleFieldError("incidentDate") || incidentTimeValidation}
-            </p>
-          )}
         </div>
 
         <div className="space-y-1">

@@ -382,7 +382,7 @@ export function JHAModule() {
         trade: subData.trade || "Specialty Trade & Structural",
         jobSiteName: sub.jobSiteName || activeJob?.name,
         jobNumber: activeJob?.jobNumber,
-        date: sub.timestamp || subData.date || new Date().toLocaleDateString(),
+        date: sub.createdAt || subData.date || sub.timestamp,
         foremanName: sub.foremanName || subData.foremanName || "Field Foreman",
         companyName: sub.companyName || subData.companyName || "Titan Construction & Safety",
         hazards: Array.isArray(subData.hazards) ? subData.hazards : currentTemplate.hazards,

@@ -5,7 +5,7 @@ import {
   getCustomerCoiRequestInbox,
   sendCustomerCoiRequestToServiceInbox,
 } from "@/services/brandedEmailService"
-import { validateLegalEntityName } from "@/lib/utils"
+import { validateLegalEntityName, validatePersonName } from "@/lib/utils"
 import { downloadAcord25Pdf } from "@/lib/acord25Generator"
 import type { CoiRequestRecord } from "@/types"
 import { Button } from "@/components/ui/button"
@@ -59,6 +59,7 @@ export function CustomerCOIModule() {
       : activeJob.address || ""
   )
   const [holderContactName, setHolderContactName] = React.useState(activeJob.gcContact || "")
+  const [holderContactNameTouched, setHolderContactNameTouched] = React.useState(false)
   const [deliveryEmail, setDeliveryEmail] = React.useState(activeJob.gcEmail || "")
   const [ccList, setCcList] = React.useState<string[]>([bossEmail].filter(Boolean))
   const [newCcEmail, setNewCcEmail] = React.useState("")
@@ -96,6 +97,7 @@ export function CustomerCOIModule() {
           : activeJob.address || ""
       )
       setHolderContactName(activeJob.gcContact || "")
+      setHolderContactNameTouched(false)
       setDeliveryEmail(activeJob.gcEmail || "")
     }
     loadHistory()
@@ -128,11 +130,28 @@ export function CustomerCOIModule() {
   const holderNameValidation = validateLegalEntityName(holderName)
   const showHolderNameError =
     Boolean(holderNameValidation) && (holderNameTouched || holderName.trim().length > 0)
+  const holderContactNameValidation = validatePersonName(
+    holderContactName,
+    "Attention Person",
+    language
+  )
+  const showHolderContactNameError =
+    Boolean(holderContactNameValidation) &&
+    (holderContactNameTouched || holderContactName.trim().length > 0)
 
   const handleSubmitCOI = async () => {
     setHolderNameTouched(true)
     if (holderNameValidation) {
       showToast("Invalid Legal Name", holderNameValidation, "warning")
+      return
+    }
+    setHolderContactNameTouched(true)
+    if (holderContactNameValidation) {
+      showToast(
+        language === "es" ? "Nombre de contacto no válido" : "Invalid Attention Person",
+        holderContactNameValidation,
+        "warning"
+      )
       return
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -479,10 +498,25 @@ export function CustomerCOIModule() {
                 <Input
                   value={holderContactName}
                   maxLength={80}
-                  onChange={(e) => setHolderContactName(e.target.value)}
+                  aria-invalid={showHolderContactNameError}
+                  aria-describedby={showHolderContactNameError ? "holder-contact-name-error" : undefined}
+                  onChange={(e) => {
+                    setHolderContactName(e.target.value)
+                    if (!holderContactNameTouched) setHolderContactNameTouched(true)
+                  }}
+                  onBlur={() => setHolderContactNameTouched(true)}
                   placeholder="e.g. James Thornton"
-                  className="text-xs h-10 rounded-xl"
+                  className={`text-xs h-10 rounded-xl ${showHolderContactNameError ? "border-destructive focus-visible:ring-destructive/30" : ""}`}
                 />
+                {showHolderContactNameError && (
+                  <p
+                    id="holder-contact-name-error"
+                    role="alert"
+                    className="text-[11px] font-medium text-destructive px-0.5"
+                  >
+                    {holderContactNameValidation}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1">

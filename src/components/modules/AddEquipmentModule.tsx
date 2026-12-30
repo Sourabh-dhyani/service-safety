@@ -51,11 +51,14 @@ export function AddEquipmentModule() {
 
   // Equipment Specifications State
   const [classification, setClassification] = React.useState("Earthmoving / Skid Steer")
+  const [classificationTouched, setClassificationTouched] = React.useState(false)
   const [unitNumber, setUnitNumber] = React.useState("SKID-CAT-289")
+  const [unitNumberTouched, setUnitNumberTouched] = React.useState(false)
   const [year, setYear] = React.useState("2023")
   const [yearTouched, setYearTouched] = React.useState(false)
   const [make, setMake] = React.useState("Caterpillar")
   const [model, setModel] = React.useState("289D3 Compact Track Loader")
+  const [modelTouched, setModelTouched] = React.useState(false)
   const [vinSerial, setVinSerial] = React.useState("CAT0289DJ830219")
   const [estimatedValue, setEstimatedValue] = React.useState("85000")
   const [ownership, setOwnership] = React.useState<"owned" | "rented">("rented")
@@ -218,10 +221,51 @@ export function AddEquipmentModule() {
   }, [year, maxValidYear])
   const showYearError = Boolean(yearValidation) && (yearTouched || year.trim().length > 0)
 
+  const unitNumberValidation = React.useMemo(() => {
+    const trimmed = unitNumber.trim()
+    if (!trimmed) {
+      return language === "es" ? "Ingrese el número de unidad / etiqueta." : "Please enter the Unit / Tag Number."
+    }
+    if (!/[A-Za-z0-9\u00C0-\u024F]/.test(trimmed)) {
+      return language === "es"
+        ? "El número de unidad / etiqueta debe incluir al menos una letra o un número; no se permiten solo caracteres especiales."
+        : "Unit / Tag Number must contain at least one letter or number; special characters alone are not allowed."
+    }
+    return null
+  }, [unitNumber, language])
+  const showUnitNumberError =
+    Boolean(unitNumberValidation) && (unitNumberTouched || unitNumber.trim().length > 0)
+
+  const classificationValidation = React.useMemo(() => {
+    const trimmed = classification.trim()
+    if (trimmed && !/[A-Za-z0-9\u00C0-\u024F]/.test(trimmed)) {
+      return language === "es"
+        ? "La clasificación debe incluir al menos una letra o un número; no se permiten solo caracteres especiales."
+        : "Classification must contain at least one letter or number; special characters alone are not allowed."
+    }
+    return null
+  }, [classification, language])
+  const showClassificationError =
+    Boolean(classificationValidation) &&
+    (classificationTouched || classification.trim().length > 0)
+
   const makeValidation = React.useMemo(
     () => validateDescriptiveText(make, language === "es" ? "la Marca" : "Make", language === "es" ? "es" : "en", 2, true),
     [make, language]
   )
+  const modelValidation = React.useMemo(() => {
+    const trimmed = model.trim()
+    if (!trimmed) {
+      return language === "es" ? "Ingrese el modelo del equipo." : "Please enter the equipment model."
+    }
+    if (!/[A-Za-z0-9\u00C0-\u024F]/.test(trimmed)) {
+      return language === "es"
+        ? "El modelo debe incluir al menos una letra o un número; no se permiten solo caracteres especiales."
+        : "Model must contain at least one letter or number; special characters alone are not allowed."
+    }
+    return null
+  }, [model, language])
+  const showModelError = Boolean(modelValidation) && (modelTouched || model.trim().length > 0)
   const vinValidation = React.useMemo(() => {
     const trimmed = vinSerial.trim()
     if (!trimmed) return language === "es" ? "Ingrese el código de serie o VIN." : "Please enter the Serial / PIN / VIN code."
@@ -267,13 +311,26 @@ export function AddEquipmentModule() {
       setCurrentStep(1)
       return
     }
+    setUnitNumberTouched(true)
+    setClassificationTouched(true)
+    if (unitNumberValidation) {
+      setCurrentStep(2)
+      showToast(
+        language === "es" ? "Número de unidad no válido" : "Invalid Unit / Tag Number",
+        unitNumberValidation,
+        "warning"
+      )
+      return
+    }
+    setModelTouched(true)
     if (yearValidation) {
       setYearTouched(true)
       setCurrentStep(2)
       showToast("Invalid Equipment Year", yearValidation, "warning")
       return
     }
-    const step2Err = makeValidation || vinValidation || valueValidation
+    const step2Err =
+      classificationValidation || makeValidation || modelValidation || vinValidation || valueValidation
     if (step2Err) {
       setCurrentStep(2)
       showToast(language === "es" ? "Datos Inválidos" : "Invalid Equipment Details", step2Err, "warning")
@@ -335,7 +392,11 @@ export function AddEquipmentModule() {
 
   // Helper validation for steps
   const canProceedFromStep2 =
-    unitNumber.trim().length > 0 && vinSerial.trim().length > 0 && !yearValidation
+    !unitNumberValidation &&
+    !classificationValidation &&
+    !modelValidation &&
+    vinSerial.trim().length > 0 &&
+    !yearValidation
 
   return (
     <div className="px-4 py-3 space-y-4 animate-in fade-in duration-200 w-full max-w-full overflow-hidden pb-12">
@@ -422,8 +483,29 @@ export function AddEquipmentModule() {
                 return
               }
               if (!canProceedFromStep2) {
+                setUnitNumberTouched(true)
+                setClassificationTouched(true)
+                setModelTouched(true)
                 setYearTouched(true)
-                if (yearValidation) {
+                if (unitNumberValidation) {
+                  showToast(
+                    language === "es" ? "Número de unidad no válido" : "Invalid Unit / Tag Number",
+                    unitNumberValidation,
+                    "warning"
+                  )
+                } else if (classificationValidation) {
+                  showToast(
+                    language === "es" ? "Clasificación no válida" : "Invalid Classification",
+                    classificationValidation,
+                    "warning"
+                  )
+                } else if (modelValidation) {
+                  showToast(
+                    language === "es" ? "Modelo no válido" : "Invalid Model",
+                    modelValidation,
+                    "warning"
+                  )
+                } else if (yearValidation) {
                   showToast("Invalid Equipment Year", yearValidation, "warning")
                 }
                 return
@@ -728,10 +810,25 @@ export function AddEquipmentModule() {
                   </label>
                   <Input
                     value={unitNumber}
-                    onChange={(e) => setUnitNumber(e.target.value)}
-                    className="text-xs font-mono font-bold h-11 rounded-2xl bg-muted/20 border-border/80 uppercase focus:bg-background transition-colors"
+                    aria-invalid={showUnitNumberError}
+                    aria-describedby={showUnitNumberError ? "unit-number-error" : undefined}
+                    onChange={(e) => {
+                      setUnitNumber(e.target.value)
+                      if (!unitNumberTouched) setUnitNumberTouched(true)
+                    }}
+                    onBlur={() => setUnitNumberTouched(true)}
+                    className={`text-xs font-mono font-bold h-11 rounded-2xl bg-muted/20 border-border/80 uppercase focus:bg-background transition-colors ${showUnitNumberError ? "border-destructive focus-visible:ring-destructive/30" : ""}`}
                     placeholder="e.g. SKID-CAT-289"
                   />
+                  {showUnitNumberError && (
+                    <p
+                      id="unit-number-error"
+                      role="alert"
+                      className="text-[11px] font-medium text-destructive"
+                    >
+                      {unitNumberValidation}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground block mb-1">
@@ -739,10 +836,25 @@ export function AddEquipmentModule() {
                   </label>
                   <Input
                     value={classification}
-                    onChange={(e) => setClassification(e.target.value)}
-                    className="text-xs font-medium h-11 rounded-2xl bg-muted/20 border-border/80 focus:bg-background transition-colors"
+                    aria-invalid={showClassificationError}
+                    aria-describedby={showClassificationError ? "equipment-classification-error" : undefined}
+                    onChange={(e) => {
+                      setClassification(e.target.value)
+                      if (!classificationTouched) setClassificationTouched(true)
+                    }}
+                    onBlur={() => setClassificationTouched(true)}
+                    className={`text-xs font-medium h-11 rounded-2xl bg-muted/20 border-border/80 focus:bg-background transition-colors ${showClassificationError ? "border-destructive focus-visible:ring-destructive/30" : ""}`}
                     placeholder="e.g. Earthmoving"
                   />
+                  {showClassificationError && (
+                    <p
+                      id="equipment-classification-error"
+                      role="alert"
+                      className="text-[11px] font-medium text-destructive"
+                    >
+                      {classificationValidation}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -787,8 +899,14 @@ export function AddEquipmentModule() {
                     <Input
                       value={model}
                       maxLength={80}
-                      onChange={(e) => setModel(e.target.value)}
-                      className="text-xs font-medium h-11 rounded-2xl bg-muted/20 border-border/80 focus:bg-background transition-colors"
+                      aria-invalid={showModelError}
+                      aria-describedby={showModelError ? "equipment-model-error" : undefined}
+                      onChange={(e) => {
+                        setModel(e.target.value)
+                        if (!modelTouched) setModelTouched(true)
+                      }}
+                      onBlur={() => setModelTouched(true)}
+                      className={`text-xs font-medium h-11 rounded-2xl bg-muted/20 border-border/80 focus:bg-background transition-colors ${showModelError ? "border-destructive focus-visible:ring-destructive/30" : ""}`}
                       placeholder="289D3"
                     />
                   </div>
@@ -801,6 +919,15 @@ export function AddEquipmentModule() {
                 {makeValidation && (
                   <p role="alert" className="text-[11px] font-medium text-destructive px-0.5">
                     {makeValidation}
+                  </p>
+                )}
+                {showModelError && (
+                  <p
+                    id="equipment-model-error"
+                    role="alert"
+                    className="text-[11px] font-medium text-destructive px-0.5"
+                  >
+                    {modelValidation}
                   </p>
                 )}
               </div>

@@ -21,6 +21,28 @@ export interface JhaPdfData {
   recipients?: string[]
 }
 
+function formatJhaDate(date?: string): string {
+  let parsedDate: Date
+  if (!date) {
+    parsedDate = new Date()
+  } else {
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+    parsedDate = dateOnlyMatch
+      ? new Date(Number(dateOnlyMatch[1]), Number(dateOnlyMatch[2]) - 1, Number(dateOnlyMatch[3]))
+      : new Date(date)
+  }
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    throw new Error("JHA PDF date is invalid.")
+  }
+
+  return parsedDate.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+}
+
 /**
  * Builds an executive-standard Cal/OSHA Title 8 & Federal OSHA 29 CFR 1926.21
  * Activity Hazard Analysis (JHA / AHA) compliance document with vector typography,
@@ -34,13 +56,7 @@ export function buildJhaPdfDoc(data: JhaPdfData): jsPDF {
   const contentWidth = pageWidth - marginX * 2 // 523.28 pt
 
   const docId = data.id || `JHA-${Date.now().toString().slice(-6)}`
-  const dateStr =
-    data.date ||
-    new Date().toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    })
+  const dateStr = formatJhaDate(data.date)
 
   const jobName = data.jobSiteName || "Active Construction Jobsite"
   const jobNumber = data.jobNumber || "JOB-2026-AHA"
